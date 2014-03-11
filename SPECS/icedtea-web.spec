@@ -17,15 +17,14 @@
 %define binsuffix      .itweb
 
 Name:		icedtea-web
-Version:	1.4.1
-Release:	0%{?dist}
+Version:	1.4.2
+Release:	1%{?dist}
 Summary:	Additional Java components for OpenJDK - Java browser plug-in and Web Start implementation
 
 Group:      Applications/Internet
 License:    LGPLv2+ and GPLv2 with exceptions
 URL:        http://icedtea.classpath.org/wiki/IcedTea-Web
 Source0:    http://icedtea.classpath.org/download/source/%{name}-%{version}.tar.gz
-
 
 BuildRequires:  java-%{javaver}-openjdk-devel
 BuildRequires:  desktop-file-utils
@@ -76,11 +75,12 @@ This package contains Javadocs for the IcedTea-Web project.
 %prep
 %setup -q
 
+
 %build
 autoreconf
 CXXFLAGS="$RPM_OPT_FLAGS $RPM_LD_FLAGS" \
 ./configure \
-    --with-pkgversion=fedora-%{release}-%{_arch} \
+    --with-pkgversion=rhel-%{release}-%{_arch} \
     --docdir=%{_datadir}/javadoc/%{name} \
     --with-jdk-home=%{javadir} \
     --with-jre-home=%{jredir} \
@@ -147,6 +147,20 @@ exit 0
 %doc COPYING
 
 %changelog
+* Tue Mar 11 2014 Jiri Vanek <jvanek@redhat.com> 1.4.2-1
+- fixing brand in with-pkgversion switch to rhel
+- Resolves: rhbz#1065518
+
+* Mon Mar 10 2014 Jiri Vanek <jvanek@redhat.com> 1.4.2-0
+- updated to 1.4.2
+- Resolves: rhbz#1065518
+
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 1.4.1-2
+- Mass rebuild 2014-01-24
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 1.4.1-1
+- Mass rebuild 2013-12-27
+
 * Tue Sep 24 2013 Jiri Vanek <jvanek@redhat.com> 1.4.1-0
 - updated to 1.4.1
 - add icedtea-web man page (resolves 948443)

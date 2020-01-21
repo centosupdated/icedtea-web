@@ -17,7 +17,7 @@
 
 Name:		icedtea-web
 Version:	1.7.1
-Release:	9%{?dist}
+Release:	17%{?dist}
 Summary:	Additional Java components for OpenJDK - Java browser plug-in and Web Start implementation
 # will become arched again with rust on board
 BuildArch:  noarch
@@ -26,9 +26,16 @@ Group:      Applications/Internet
 License:    LGPLv2+ and GPLv2 with exceptions
 URL:        http://icedtea.classpath.org/wiki/IcedTea-Web
 Source0:    http://icedtea.classpath.org/download/source/%{name}-%{version}.tar.gz
-Patch0:     1473-1480.patch
-Patch2:     oracleForms.patch
-Patch3:     headlessCheckSoftening_rhbz1581598.patch
+Patch9:     1473-1480.patch
+Patch8:     oracleForms.patch
+Patch7:     headlessCheckSoftening_rhbz1581598.patch
+Patch1:     issue1.patch
+Patch2:     issue2.patch
+Patch3:     issue3.patch
+Patch4:     PreventiveleQueue.patch
+Patch11:    issue1-bin.patch
+Patch33:    issue3-bin.patch
+Patch5:     testTuning.patch
 
 BuildRequires:  javapackages-tools
 #for deprecated add_maven_depmap, see https://www.spinics.net/lists/fedora-devel/msg233211.html
@@ -45,6 +52,8 @@ BuildRequires:  hamcrest
 BuildRequires:  libappstream-glib
 # new in 1.5 to have  clean up for malformed XMLs
 BuildRequires:  tagsoup
+# to apply binary tests for CVEs
+BuildRequires:      git
 
 # For functionality and the OpenJDK dirs
 Requires:      %{preffered_java}
@@ -105,9 +114,22 @@ This package contains ziped sources of the IcedTea-Web project.
 
 %prep
 %setup -q
-%patch0 -p1
+%patch9 -p1
+%patch8 -p1
+%patch7 -p1
+%patch1 -p1
 %patch2 -p1
 %patch3 -p1
+%patch4 -p1
+%patch5 -p1
+if [ -e ../.git ] ; then
+  mv ../.git ../ggit
+fi
+git apply --no-index --binary -v %{PATCH11}
+git apply --no-index --binary -v %{PATCH33}
+if [ -e ../ggit ] ; then
+  mv ../ggit ../.git
+fi
 
 %build
 autoreconf -vfi
@@ -225,6 +247,21 @@ exit 0
 %license COPYING
 
 %changelog
+* Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.1-16
+- Added Patch5, testTuning.patch to make tests pass inclean envirnment
+- Resolves: rhbz#1724958 
+
+* Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.1-16
+- added patch1, patch4 and patch11 to fix CVE-2019-10182
+- added patch2 to fix CVE-2019-10181
+- added patch3 and patch33 to fix CVE-2019-10185
+- Resolves: rhbz#1724958 
+- Resolves: rhbz#1725928 
+- Resolves: rhbz#1724989 
+
+* Fri Mar 22 2019 - Jiri Vanek <jvanek@redhat.com> -1.7.1-10
+- added gating
+
 * Mon Jul 16 2018 - Jiri Vanek <jvanek@redhat.com> -1.7.1-8
 - removed rhino
 

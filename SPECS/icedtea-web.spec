@@ -1,3 +1,6 @@
+#can rust have debuginfo? Verify and fix! Likely issue in Makefile of itw.
+%global debug_package %{nil}
+
 # Version of java
 %define javaver 1.8.0
 
@@ -16,27 +19,17 @@
 %define preffered_java  java-%{javaver}-openjdk
 
 Name:		icedtea-web
-Version:	1.7.1
-Release:	18%{?dist}
+Version:	1.8.4
+Release:	4%{?dist}
 Summary:	Additional Java components for OpenJDK - Java browser plug-in and Web Start implementation
-# will become arched again with rust on board
-BuildArch:  noarch
 
 Group:      Applications/Internet
 License:    LGPLv2+ and GPLv2 with exceptions
 URL:        http://icedtea.classpath.org/wiki/IcedTea-Web
 Source0:    http://icedtea.classpath.org/download/source/%{name}-%{version}.tar.gz
-Patch9:     1473-1480.patch
-Patch8:     oracleForms.patch
-Patch7:     headlessCheckSoftening_rhbz1581598.patch
-Patch1:     issue1.patch
-Patch2:     issue2.patch
-Patch3:     issue3.patch
-Patch4:     PreventiveleQueue.patch
-Patch11:    issue1-bin.patch
-Patch33:    issue3-bin.patch
-Patch5:     testTuning.patch
-Patch6:     altjava.patch
+Patch0:     patchOutDunce.patch
+Patch1:     altjava.patch
+Patch2:     fed2f5b-22402bb.patch
 
 BuildRequires:  javapackages-tools
 #for deprecated add_maven_depmap, see https://www.spinics.net/lists/fedora-devel/msg233211.html
@@ -46,8 +39,7 @@ BuildRequires:  desktop-file-utils
 BuildRequires:  glib2-devel
 BuildRequires:  autoconf
 BuildRequires:  automake
-BuildRequires:	gcc
-BuildRequires:	gcc-c++
+BuildRequires:	cargo 
 BuildRequires:  junit
 BuildRequires:  hamcrest
 BuildRequires:  libappstream-glib
@@ -64,33 +56,28 @@ Recommends:    bash-completion
 Requires(post):      javapackages-tools
 Requires(postun):      javapackages-tools
 
-# For the mozilla plugin dir
-Requires:       mozilla-filesystem%{?_isa}
 # When itw builds against it, it have to be also in runtime
 Requires:      tagsoup
 
 # Post requires alternatives to install tool alternatives.
 Requires(post):   %{_sbindir}/alternatives
-# in version 1.7 and higher for --family switch
-Requires(post):   chkconfig >= 1.7
 # jnlp protocols support
 Requires(post):   GConf2
 # Postun requires alternatives to uninstall tool alternatives.
 Requires(postun): %{_sbindir}/alternatives
-# in version 1.7 and higher for --family switch
-Requires(postun):   chkconfig >= 1.7
 # jnlp protocols support
 Requires(postun):   GConf2
 
 # Standard JPackage plugin provides.
 Provides: java-plugin = 1:%{javaver}
 Provides: javaws      = 1:%{javaver}
+Provides:   %{preffered_java}-javaws =  1:%{version}
 
 Provides:   %{preffered_java}-plugin =  1:%{version}
 
 %description
-The IcedTea-Web project provides a Java web browser plugin, an implementation
-of Java Web Start (originally based on the Netx project) and a settings tool to
+The IcedTea-Web project provides a an implementation of Java Web Start
+(originally based on the Netx project) and a settings tool to
 manage deployment settings for the aforementioned plugin and Web Start
 implementations. 
 
@@ -113,25 +100,19 @@ BuildArch:  noarch
 %description devel
 This package contains ziped sources of the IcedTea-Web project.
 
+%package nativelaunchers
+Summary:    native launchers of icedtea-web
+Group:      Applications/Internet
+Requires:   %{name} = %{version}-%{release}
+
+%description nativelaunchers
+This package contains native launchers for faster starup
+
 %prep
-%setup -q
-%patch9 -p1
-%patch8 -p1
-%patch7 -p1
+%setup -q -n  IcedTea-Web-%{name}-%{version}
+%patch0 -p1
 %patch1 -p1
 %patch2 -p1
-%patch3 -p1
-%patch4 -p1
-%patch5 -p1
-%patch6 -p1
-if [ -e ../.git ] ; then
-  mv ../.git ../ggit
-fi
-git apply --no-index --binary -v %{PATCH11}
-git apply --no-index --binary -v %{PATCH33}
-if [ -e ../ggit ] ; then
-  mv ../ggit ../.git
-fi
 
 %build
 autoreconf -vfi
@@ -144,7 +125,11 @@ CXXFLAGS="$RPM_OPT_FLAGS $RPM_LD_FLAGS" \
     --libdir=%{_libdir} \
     --program-suffix=%{binsuffix} \
     --disable-native-plugin \
+    --with-itw-libs=DISTRIBUTION \
+    --with-modularjdk-file=%{_sysconfdir}/java/%{name}    \
+    --enable-shell-launchers \
     --prefix=%{_prefix}
+
 make %{?_smp_mflags}
 
 %install
@@ -162,6 +147,12 @@ mv $RPM_BUILD_ROOT/%{_mandir}/man1/javaws.1 $RPM_BUILD_ROOT/%{_mandir}/man1/java
 
 # Install desktop files.
 install -d -m 755 $RPM_BUILD_ROOT%{_datadir}/{applications,pixmaps}
+
+# patch desktops to use the legacy sh laucnhers
+sed "s/.itweb /.itweb.sh /" -i javaws.desktop  #there is javaws... %u
+sed "s/.itweb$/.itweb.sh/" -i itweb-settings.desktop
+sed "s/.itweb$/.itweb.sh/" -i policyeditor.desktop
+
 desktop-file-install --vendor ''\
   --dir $RPM_BUILD_ROOT%{_datadir}/applications javaws.desktop
 desktop-file-install --vendor ''\
@@ -177,7 +168,8 @@ DESTDIR=%{buildroot} appstream-util install metadata/%{name}-javaws.appdata.xml
 # maven fragments generation
 mkdir -p $RPM_BUILD_ROOT%{_javadir}
 pushd $RPM_BUILD_ROOT%{_javadir}
-ln -s ../%{name}/netx.jar %{name}.jar
+ln -s ../%{name}/javaws.jar ../%{name}/netx.jar # backward copatinlity needed?
+ln -s ../%{name}/javaws.jar %{name}.jar
 ln -s ../%{name}/plugin.jar %{name}-plugin.jar
 popd
 mkdir -p $RPM_BUILD_ROOT/%{_mavenpomdir}
@@ -187,39 +179,57 @@ cp metadata/%{name}-plugin.pom  $RPM_BUILD_ROOT/%{_mavenpomdir}/%{name}-plugin.p
 %add_maven_depmap %{name}.pom %{name}.jar
 %add_maven_depmap %{name}-plugin.pom %{name}-plugin.jar
 
-cp  netx.build/lib/src.zip  $RPM_BUILD_ROOT%{_datadir}/%{name}/netx.src.zip
+cp  netx.build/lib/src.zip  $RPM_BUILD_ROOT%{_datadir}/%{name}/netx.src.zip # backward copatinlity needed?
+cp  netx.build/lib/src.zip  $RPM_BUILD_ROOT%{_datadir}/%{name}/javaws.src.zip
 cp liveconnect/lib/src.zip  $RPM_BUILD_ROOT%{_datadir}/%{name}/plugin.src.zip
 
 %find_lang %{name} --all-name --with-man
 
 %check
-make check
-appstream-util validate $RPM_BUILD_ROOT/%{_datadir}/appdata/*.xml || :
+#make check
+#appstream-util validate $RPM_BUILD_ROOT/%{_datadir}/appdata/*.xml || :
 
-%post
+%post nativelaunchers
+PRIORITY=%{priority}
+let PRIORITY=PRIORITY-1
 alternatives \
-  --install %{_bindir}/javaws				javaws.%{_arch}		%{_prefix}/bin/javaws%{binsuffix} %{priority}  --family %{preffered_java}.%{_arch} \
+  --install %{_bindir}/javaws				javaws.%{_arch}		%{_prefix}/bin/javaws%{binsuffix} $PRIORITY  --family %{preffered_java}.%{_arch} \
   --slave   %{_bindir}/itweb-settings			itweb-settings		%{_prefix}/bin/itweb-settings%{binsuffix} \
   --slave   %{_bindir}/policyeditor			policyeditor		%{_prefix}/bin/policyeditor%{binsuffix} \
   --slave   %{_bindir}/ControlPanel			ControlPanel		%{_prefix}/bin/itweb-settings%{binsuffix} \
   --slave   %{_mandir}/man1/javaws.1.gz			javaws.1.gz		%{_mandir}/man1/javaws%{binsuffix}.1.gz \
   --slave   %{_mandir}/man1/ControlPanel.1.gz		ControlPanel.1.gz	%{_mandir}/man1/itweb-settings.1.gz
+%post
+PRIORITY=%{priority}
+alternatives \
+  --install %{_bindir}/javaws				javaws.%{_arch}		%{_prefix}/bin/javaws%{binsuffix}.sh $PRIORITY  --family %{preffered_java}.%{_arch} \
+  --slave   %{_bindir}/itweb-settings			itweb-settings		%{_prefix}/bin/itweb-settings%{binsuffix}.sh \
+  --slave   %{_bindir}/policyeditor			policyeditor		%{_prefix}/bin/policyeditor%{binsuffix}.sh \
+  --slave   %{_bindir}/ControlPanel			ControlPanel		%{_prefix}/bin/itweb-settings%{binsuffix}.sh \
+  --slave   %{_mandir}/man1/javaws.1.gz			javaws.1.gz		%{_mandir}/man1/javaws%{binsuffix}.1.gz \
+  --slave   %{_mandir}/man1/ControlPanel.1.gz		ControlPanel.1.gz	%{_mandir}/man1/itweb-settings.1.gz
 
-
-gconftool-2 -s  %{jnlphandler}/command  '%{_prefix}/bin/javaws%{binsuffix} %s' --type String &> /dev/null || :
+gconftool-2 -s  %{jnlphandler}/command  '%{_bindir}/javaws %s' --type String &> /dev/null || :
 gconftool-2 -s  %{jnlphandler}/enabled  --type Boolean true &> /dev/null || :
-gconftool-2 -s %{jnlpshandler}/command '%{_prefix}/bin/javaws%{binsuffix} %s' --type String &> /dev/null || :
+gconftool-2 -s %{jnlpshandler}/command '%{_bindir}/javaws %s' --type String &> /dev/null || :
 gconftool-2 -s %{jnlpshandler}/enabled --type Boolean true &> /dev/null || :
 
 %posttrans
 update-desktop-database &> /dev/null || :
 exit 0
 
+%postun nativelaunchers
+if [ $1 -eq 0 ]
+then
+  alternatives --remove javaws.%{_arch} %{_prefix}/bin/javaws%{binsuffix}
+fi
+exit 0
+
 %postun
 update-desktop-database &> /dev/null || :
 if [ $1 -eq 0 ]
 then
-  alternatives --remove javaws %{_prefix}/bin/javaws%{binsuffix}
+  alternatives --remove javaws.%{_arch} %{_prefix}/bin/javaws%{binsuffix}.sh
   gconftool-2 -u  %{jnlphandler}/command &> /dev/null || :
   gconftool-2 -u  %{jnlphandler}/enabled &> /dev/null || :
   gconftool-2 -u %{jnlpshandler}/command &> /dev/null || :
@@ -227,9 +237,18 @@ then
 fi
 exit 0
 
+%files nativelaunchers
+%{_prefix}/bin/javaws.itweb
+%{_prefix}/bin/itweb-settings.itweb
+%{_prefix}/bin/policyeditor.itweb
+%license COPYING
+
 %files -f .mfiles -f %{name}.lang
 %{_sysconfdir}/bash_completion.d/*
-%{_prefix}/bin/*
+%config(noreplace) %{_sysconfdir}/java/%{name}/itw-modularjdk.args
+%{_prefix}/bin/javaws.itweb.sh
+%{_prefix}/bin/itweb-settings.itweb.sh
+%{_prefix}/bin/policyeditor.itweb.sh
 %{_datadir}/applications/*
 %dir %{_datadir}/%{name}
 %{_datadir}/%{name}/*.jar
@@ -249,6 +268,19 @@ exit 0
 %license COPYING
 
 %changelog
+* Mon Nov 30 2020 - Jiri Vanek <jvanek@redhat.com> -1.8.4-4
+- added patch2, fed2f5b-22402bb.patch containing important fixes from future 1.8.5
+- Resolves: rhbz#1900043
+
+* Fri Nov 27 2020 - Jiri Vanek <jvanek@redhat.com> -1.8.4-2
+- added native launchers, via separate subpackage, but efectively changed main package to arched one
+- removed policyeditor man page, it was link to itself
+- Resolves: rhbz#1900043
+
+* Fri Nov 27 2020 - Jiri Vanek <jvanek@redhat.com> -1.8.4-1
+- rebased to itw 1.8, ommiting native launchers
+- Resolves: rhbz#1900043
+
 * Fri Nov 20 2020 Jiri Vanek <jvanek@redhat.com> 1.7.1-18
 - patched to use alt-java if available
 - Added Patch6, altjava.patch

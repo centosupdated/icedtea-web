@@ -17,7 +17,7 @@
 
 Name:		icedtea-web
 Version:	1.7.1
-Release:	17%{?dist}
+Release:	18%{?dist}
 Summary:	Additional Java components for OpenJDK - Java browser plug-in and Web Start implementation
 # will become arched again with rust on board
 BuildArch:  noarch
@@ -36,6 +36,7 @@ Patch4:     PreventiveleQueue.patch
 Patch11:    issue1-bin.patch
 Patch33:    issue3-bin.patch
 Patch5:     testTuning.patch
+Patch6:     altjava.patch
 
 BuildRequires:  javapackages-tools
 #for deprecated add_maven_depmap, see https://www.spinics.net/lists/fedora-devel/msg233211.html
@@ -122,6 +123,7 @@ This package contains ziped sources of the IcedTea-Web project.
 %patch3 -p1
 %patch4 -p1
 %patch5 -p1
+%patch6 -p1
 if [ -e ../.git ] ; then
   mv ../.git ../ggit
 fi
@@ -247,6 +249,11 @@ exit 0
 %license COPYING
 
 %changelog
+* Fri Nov 20 2020 Jiri Vanek <jvanek@redhat.com> 1.7.1-18
+- patched to use alt-java if available
+- Added Patch6, altjava.patch
+- Resolves: rhbz#1888633
+
 * Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.1-16
 - Added Patch5, testTuning.patch to make tests pass inclean envirnment
 - Resolves: rhbz#1724958 

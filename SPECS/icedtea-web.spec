@@ -18,7 +18,7 @@
 
 Name:		icedtea-web
 Version:	1.7.1
-Release:	2%{?dist}
+Release:	4%{?dist}
 Summary:	Additional Java components for OpenJDK - Java browser plug-in and Web Start implementation
 
 Group:      Applications/Internet
@@ -32,6 +32,8 @@ Patch3:     issue3.patch
 Patch4:     PreventiveleQueue.patch
 Patch11:    issue1-bin.patch
 Patch33:    issue3-bin.patch
+Patch5:     testTuning.patch
+Patch6:     altjava.patch
 
 BuildRequires:  jpackage-utils
 BuildRequires:  %{preffered_java}-devel
@@ -118,6 +120,8 @@ This package contains ziped sources of the IcedTea-Web project.
 %patch2 -p1
 %patch3 -p1
 %patch4 -p1
+%patch5 -p1
+%patch6 -p1
 if [ -e ../.git ] ; then
   mv ../.git ../ggit
 fi
@@ -257,7 +261,15 @@ exit 0
 %license COPYING
 
 %changelog
-* Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.2-16
+* Thu Nov 26 2020 Jiri Vanek <jvanek@redhat.com> 1.7.1-4
+- Added Patch6, altjava.patch to make usage of alt-java prefferd over java
+- Resolves: rhbz#1901639 
+
+* Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.1-3
+- Added Patch5, testTuning.patch to make tests pass inclean envirnment
+- Resolves: rhbz#1724958 
+
+* Thu Jul 18 2019 Jiri Vanek <jvanek@redhat.com> 1.7.1-2
 - added patch1, patch4 and patch11 to fix CVE-2019-10182
 - added patch2 to fix CVE-2019-10181
 - added patch3 and patch33 to fix CVE-2019-10185
